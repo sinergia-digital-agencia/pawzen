@@ -618,8 +618,7 @@ const GLOSARIO = {
   'vs promedio': 'Cuánto más o menos vistas tuvo a las 72 h comparado con el promedio de los posts orgánicos de la agencia del mes.',
   'crecimiento': 'Cuánto crecieron las vistas desde las 72 horas hasta hoy o el cierre. Muestra si el contenido siguió circulando.',
   'a las 72 horas': 'Resultados medidos justo al cumplir 72 horas de publicado, para comparar todos los posts en igualdad de condiciones.',
-  'al cierre': 'Resultados acumulados del post al cierre del periodo.',
-  'hoy': 'Resultados acumulados del post hasta hoy.',
+  'total a hoy': 'Resultados TOTALES del post desde que se publicó hasta la fecha indicada. Si el post se usó en pauta, incluye las vistas de los anuncios; para ver solo lo orgánico, mirar la foto a las 72 horas.',
   'pauta': 'Si el post se usó en anuncios (y cuánto se invirtió) o si sus resultados son 100 % orgánicos.',
   'pilar': 'Objetivo del contenido: Venta (vender servicios), Crecimiento (llegar a gente nueva) o Conexión (crear confianza y comunidad).',
   'hecho por': 'Si el contenido lo hizo la agencia o lo publicó directamente el equipo de PawZen.',
@@ -817,7 +816,7 @@ function seccion72(D, posts, deAgencia, nombreMes) {
   const info = {}; posts.forEach(p => { info[p.id] = p; if (p.link) info[p.link] = p; });
   const filas = lista.map(x => {
     const a = info[x.id] || info[x.link] || {};
-    return Object.assign({}, x, { pilar: a.pilar || x.pilar || '', hechoPor: a.hechoPor || x.hechoPor || 'Agencia', hoy: a,
+    return Object.assign({}, x, { pilar: a.pilar || x.pilar || '', hechoPor: a.hechoPor || x.hechoPor || 'Agencia', hoy: (x.hoy && x.hoy.vistas != null) ? x.hoy : a,
       pautadoDespues: !x.pautadoAlMedir && a.pautado });
   });
   const tarde = f => f.horas > 84;
@@ -833,10 +832,11 @@ function seccion72(D, posts, deAgencia, nombreMes) {
   const crec = f => f.vistas && f.hoy.vistas != null ? `${f.hoy.vistas >= f.vistas ? '+' : ''}${fmt((f.hoy.vistas / f.vistas - 1) * 100, 0)} %` : '—';
   const pauta = f => f.pautadoAlMedir ? '<span class="etq" style="background:var(--pagado)">Pautado antes de 72 h</span>'
     : (f.pautadoDespues ? 'Orgánico (pautado después)' : 'Orgánico');
-  const cierre = D.enCurso ? 'Hoy' : 'Al cierre';
+  const fechaHoy = (lista.find(x => x.hoy && x.hoy.fecha) || {}).hoy?.fecha || D.postsMedidosEl || '';
+  const cierre = `Total a hoy${fechaHoy ? ' (' + fechaHoy.slice(8, 10) + '/' + fechaHoy.slice(5, 7) + ')' : ''}`;
   return `<section>
     <h2>Cómo arrancó cada contenido: foto a las 72 horas</h2>
-    <p class="sub">Resultados de cada publicación de ${nombreMes} al cumplir 72 horas, comparados con lo que lleva ${D.enCurso ? 'hasta hoy' : 'al cierre del periodo'}.</p>
+    <p class="sub">La foto a las 72 horas muestra cómo arrancó cada post de forma orgánica. El total a hoy suma todo lo que lleva desde que se publicó; en los posts que se pautaron, ese total incluye las vistas de los anuncios.</p>
     <div class="embudo">
       <div><b>${fmt(filas.length)}</b><span>Contenidos medidos a las 72 h</span></div>
       <div><b>${fmt(prom)}</b><span>Vistas promedio a las 72 h (orgánicos de la agencia)</span></div>
@@ -857,7 +857,7 @@ function seccion72(D, posts, deAgencia, nombreMes) {
         <td>${deAgencia(f) ? 'Agencia' : 'PawZen'}</td><td>${esc(f.pilar) || '<span class="sub">sin marcar</span>'}</td><td>${esc(f.formato)}</td>
         <td class="g72">${fmt(f.vistas)}</td><td class="g72">${fmt(f.alcance)}</td><td class="g72">${fmt(f.comentarios)}</td><td class="g72">${fmt(f.interacciones)}</td>
         <td class="g72">${pct(f.engagement)}</td><td class="g72">${f.tiempoProm == null ? '<span class="sub">—</span>' : fmt(f.tiempoProm, 1) + ' s'}</td><td class="g72">${vs(f)}</td>
-        <td class="gfin"><b>${fmt(f.hoy.vistas)}</b></td><td class="gfin">${crec(f)}</td><td class="gfin">${fmt(f.hoy.comentarios)}</td>
+        <td class="gfin"><b>${fmt(f.hoy.vistas)}</b>${f.pautadoAlMedir || f.pautadoDespues ? '<br><span class="sub">incluye pauta</span>' : ''}</td><td class="gfin">${crec(f)}</td><td class="gfin">${fmt(f.hoy.comentarios)}</td>
         <td class="gfin">${fmt(f.hoy.compartidos)}</td><td class="gfin">${fmt(f.hoy.guardados)}</td>
         <td>${pauta(f)}</td></tr>`).join('')}</tbody>
     </table></div>

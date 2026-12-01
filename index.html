@@ -404,7 +404,7 @@ function pintar(D) {
     <h2>Todos los contenidos</h2>
     <p class="sub">Resultados generales al ${esc(D.postsMedidosEl)}, ordenados por alcance.</p>
     <div class="tabla"><table>
-      <thead><tr><th>Fecha</th><th>Post</th><th>Hecho por</th><th>Formato</th><th>Pilar</th><th>Pauta</th><th>Vistas</th><th>Alcance</th>
+      <thead><tr><th>Fecha</th><th>Post</th><th>Hecho por</th><th>Formato</th><th>Pilar</th><th>Pauta</th><th>Vistas totales</th><th>Vistas orgánicas</th><th>Alcance</th>
         <th>Comentarios</th><th>Interacciones</th><th>Guardados</th><th>Compartidos</th><th>Engagement</th>
         <th>Tiempo promedio</th><th>Seguidores</th></tr></thead>
       <tbody>${posts.slice().sort((a, b) => (b.alcance || 0) - (a.alcance || 0)).map(p => `<tr>
@@ -412,7 +412,7 @@ function pintar(D) {
         <td class="texto"><a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.texto || 'Ver post')}</a></td>
         <td>${deAgencia(p) ? 'Agencia' : 'PawZen'}</td><td>${esc(p.formato)}</td><td>${esc(p.pilar) || '<span class="sub">sin marcar</span>'}</td>
         <td>${p.pautado ? `<span class="etq" style="background:var(--pagado)">${dinero(p.gastoPauta)}</span>` : 'Orgánico'}</td>
-        <td>${fmt(p.vistas)}</td><td>${fmt(p.alcance)}</td><td>${fmt(p.comentarios)}</td><td>${fmt(p.interacciones)}</td>
+        <td><b>${fmt(p.vistasTotales)}</b></td><td>${fmt(p.vistas)}</td><td>${fmt(p.alcance)}</td><td>${fmt(p.comentarios)}</td><td>${fmt(p.interacciones)}</td>
         <td>${fmt(p.guardados)}</td><td>${fmt(p.compartidos)}</td><td>${pct(p.engagement)}</td>
         <td>${p.tiempoProm == null ? '<span class="sub">—</span>' : fmt(p.tiempoProm, 1) + ' s'}</td>
         <td>${p.seguidores == null ? '<span class="sub">no aplica</span>' : fmt(p.seguidores)}</td></tr>`).join('')}</tbody>
@@ -616,6 +616,9 @@ const GLOSARIO = {
   'engagement': 'Interacciones divididas entre el alcance: de cada 100 personas que vieron el post, cuántas interactuaron.',
   'tiempo promedio': 'Segundos que, en promedio, la gente ve el reel. Mientras más alto, mejor retiene.',
   'vs promedio': 'Cuánto más o menos vistas tuvo a las 72 h comparado con el promedio de los posts orgánicos de la agencia del mes.',
+  'vistas totales': 'Todas las reproducciones del post desde que se publicó: orgánicas, de anuncios y de Facebook. Es el mismo número que se ve en el perfil de Instagram.',
+  'vistas organicas': 'Reproducciones solo en Instagram y sin contar anuncios. Es lo que el contenido logró por sí mismo.',
+  'crecimiento organico': 'Cuánto crecieron las vistas orgánicas desde las 72 horas hasta hoy. Muestra si el contenido siguió circulando sin pauta.',
   'crecimiento': 'Cuánto crecieron las vistas desde las 72 horas hasta hoy o el cierre. Muestra si el contenido siguió circulando.',
   'a las 72 horas': 'Resultados medidos justo al cumplir 72 horas de publicado, para comparar todos los posts en igualdad de condiciones.',
   'total a hoy': 'Resultados TOTALES del post desde que se publicó hasta la fecha indicada. Si el post se usó en pauta, incluye las vistas de los anuncios; para ver solo lo orgánico, mirar la foto a las 72 horas.',
@@ -829,7 +832,9 @@ function seccion72(D, posts, deAgencia, nombreMes) {
     const d = f.vistas / prom - 1;
     return `<b style="color:${d >= 0 ? 'var(--organico)' : 'var(--alerta)'}">${d >= 0 ? '+' : ''}${fmt(d * 100, 0)} %</b>`;
   };
-  const crec = f => f.vistas && f.hoy.vistas != null ? `${f.hoy.vistas >= f.vistas ? '+' : ''}${fmt((f.hoy.vistas / f.vistas - 1) * 100, 0)} %` : '—';
+  const vOrg = f => f.hoy.vistasOrg != null ? f.hoy.vistasOrg : null;
+  const crec = f => f.vistas && vOrg(f) != null ? `${vOrg(f) >= f.vistas ? '+' : ''}${fmt((vOrg(f) / f.vistas - 1) * 100, 0)} %` : '—';
+  const crecViejo = f => f.vistas && f.hoy.vistas != null ? `${f.hoy.vistas >= f.vistas ? '+' : ''}${fmt((f.hoy.vistas / f.vistas - 1) * 100, 0)} %` : '—';
   const pauta = f => f.pautadoAlMedir ? '<span class="etq" style="background:var(--pagado)">Pautado antes de 72 h</span>'
     : (f.pautadoDespues ? 'Orgánico (pautado después)' : 'Orgánico');
   const fechaHoy = (lista.find(x => x.hoy && x.hoy.fecha) || {}).hoy?.fecha || D.postsMedidosEl || '';
@@ -846,10 +851,10 @@ function seccion72(D, posts, deAgencia, nombreMes) {
     <div class="tabla"><table class="grupos">
       <thead>
         <tr><th rowspan="2">Publicado</th><th rowspan="2">Post</th><th rowspan="2">Hecho por</th><th rowspan="2">Pilar</th><th rowspan="2">Formato</th>
-          <th colspan="7" class="g72">A las 72 horas</th><th colspan="5" class="gfin">${cierre}</th><th rowspan="2">Pauta</th></tr>
+          <th colspan="7" class="g72">A las 72 horas</th><th colspan="6" class="gfin">${cierre}</th><th rowspan="2">Pauta</th></tr>
         <tr><th class="g72">Vistas</th><th class="g72">Alcance</th><th class="g72">Comentarios</th><th class="g72">Interacciones</th><th class="g72">Engagement</th>
           <th class="g72">Tiempo promedio</th><th class="g72">vs promedio</th>
-          <th class="gfin">Vistas</th><th class="gfin">Crecimiento</th><th class="gfin">Comentarios</th><th class="gfin">Compartidos</th><th class="gfin">Guardados</th></tr>
+          <th class="gfin">Vistas totales</th><th class="gfin">Vistas orgánicas</th><th class="gfin">Crecimiento orgánico</th><th class="gfin">Comentarios</th><th class="gfin">Compartidos</th><th class="gfin">Guardados</th></tr>
       </thead>
       <tbody>${filas.sort((a, b) => a.publicado < b.publicado ? -1 : 1).map(f => `<tr>
         <td>${esc(f.publicado.slice(8, 10))}/${esc(f.publicado.slice(5, 7))} ${esc(f.publicado.slice(11))}${tarde(f) ? `<br><span class="sub">medido a las ${fmt(f.horas)} h</span>` : ''}</td>
@@ -857,7 +862,8 @@ function seccion72(D, posts, deAgencia, nombreMes) {
         <td>${deAgencia(f) ? 'Agencia' : 'PawZen'}</td><td>${esc(f.pilar) || '<span class="sub">sin marcar</span>'}</td><td>${esc(f.formato)}</td>
         <td class="g72">${fmt(f.vistas)}</td><td class="g72">${fmt(f.alcance)}</td><td class="g72">${fmt(f.comentarios)}</td><td class="g72">${fmt(f.interacciones)}</td>
         <td class="g72">${pct(f.engagement)}</td><td class="g72">${f.tiempoProm == null ? '<span class="sub">—</span>' : fmt(f.tiempoProm, 1) + ' s'}</td><td class="g72">${vs(f)}</td>
-        <td class="gfin"><b>${fmt(f.hoy.vistas)}</b>${f.pautadoAlMedir || f.pautadoDespues ? '<br><span class="sub">incluye pauta</span>' : ''}</td><td class="gfin">${crec(f)}</td><td class="gfin">${fmt(f.hoy.comentarios)}</td>
+        <td class="gfin"><b>${fmt(f.hoy.vistas)}</b>${f.pautadoAlMedir || f.pautadoDespues ? '<br><span class="sub">incluye pauta</span>' : ''}</td>
+        <td class="gfin">${fmt(vOrg(f))}</td><td class="gfin">${crec(f)}</td><td class="gfin">${fmt(f.hoy.comentarios)}</td>
         <td class="gfin">${fmt(f.hoy.compartidos)}</td><td class="gfin">${fmt(f.hoy.guardados)}</td>
         <td>${pauta(f)}</td></tr>`).join('')}</tbody>
     </table></div>

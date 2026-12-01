@@ -94,6 +94,19 @@
   tr:last-child td { border-bottom: 0; }
   a { color: var(--organico); }
   a:focus-visible { outline: 3px solid var(--mostaza); outline-offset: 2px; }
+  .ayuda { text-decoration: underline dotted; text-decoration-color: var(--suave); text-underline-offset: 4px; cursor: help; }
+  .ayuda:focus-visible { outline: 2px solid var(--mostaza); outline-offset: 2px; border-radius: 4px; }
+  table.comp th:nth-child(n+2), table.comp td:nth-child(n+2) { text-align: right; }
+  #tip { position: fixed; z-index: 50; max-width: 300px; background: var(--tinta); color: #fff; font: 400 .86rem/1.45 "Nunito Sans", system-ui, sans-serif;
+    padding: 10px 12px; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.18); pointer-events: none; text-transform: none; letter-spacing: 0; }
+  #tip[hidden] { display: none; }
+  .comp td small { display: block; font-size: .8rem; font-weight: 700; }
+  .comp .bien { color: var(--organico); } .comp .mal { color: var(--alerta); } .comp .igual { color: var(--suave); }
+  .comp tr.grupo td { background: var(--fondo); font-weight: 800; color: var(--suave); font-size: .82rem; text-transform: uppercase; letter-spacing: .04em; }
+  table.grupos th[colspan] { text-align: center; font-weight: 800; color: var(--tinta); }
+  table.grupos th[rowspan] { vertical-align: bottom; }
+  table.grupos th.g72, table.grupos td.g72 { background: var(--organico-suave); }
+  table.grupos th.gfin, table.grupos td.gfin { background: var(--pagado-suave); }
   .anuncio { display: flex; align-items: center; gap: 12px; min-width: 220px; }
   .anuncio img { width: 52px; height: 52px; object-fit: cover; border-radius: 10px; background: var(--linea); flex: 0 0 auto; }
   .anuncio .links { display: flex; gap: 10px; font-size: .85rem; margin-top: 2px; }
@@ -135,7 +148,7 @@
     .resumen { grid-template-columns: 1fr 1fr; }
     .resumen b, .embudo b { font-size: 1.35rem; }
     .datos b { font-size: 1.25rem; }
-    .pestanas { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; border-radius: 16px; padding: 4px; }
+    .pestanas { width: 100%; display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; border-radius: 16px; padding: 4px; }
     .pestanas button { padding: 9px 6px; font-size: .85rem; line-height: 1.2; border-radius: 12px; }
     .resumen div:last-child:nth-child(odd) { grid-column: 1 / -1; }
     .lienzo { height: 280px; padding: 10px; }
@@ -155,6 +168,7 @@
 </style>
 </head>
 <body>
+<div id="tip" role="tooltip" hidden></div>
 <main id="app"><p class="sub">Cargando datos de Meta e Instagram…</p></main>
 
 <script>
@@ -219,10 +233,10 @@ function pintar(D) {
   const porServicio = agrupar(ag, a => { const w = (a.servicio || '').split(/[\s(]/)[0]; return w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : 'Sin dato'; }, a => a.citas);
   const citasAd = {}; ag.forEach(a => { if (a.anuncioMeta) citasAd[a.anuncioMeta] = (citasAd[a.anuncioMeta] || 0) + a.citas; });
   const ads = (D.anuncios || []).map(x => Object.assign({}, x, { citas: citasAd[x.nombre] || 0 })).sort((a, b) => b.gasto - a.gasto);
-  const porOrigen = agrupar(ag, a => (a.anuncio || 'Sin dato').trim(), a => a.citas).map(o => {
-    const rel = ag.find(a => (a.anuncio || 'Sin dato').trim() === o.k && a.anuncioMeta);
-    return Object.assign(o, { ad: rel ? rel.anuncioMeta : '' });
-  });
+  const origenDe = a => a.anuncioMeta || (a.origen === 'Orgánico' || /org[aá]nico/i.test(a.anuncio || '') ? 'Orgánico' : 'No indica de qué anuncio');
+  const porOrigen = agrupar(ag, origenDe, a => a.citas).map(o => Object.assign(o, { ad: !['Orgánico', 'No indica de qué anuncio'].includes(o.k) }));
+  const citasOrg = sumar(ag.filter(a => origenDe(a) === 'Orgánico'), a => a.citas);
+  const citasNI = sumar(ag.filter(a => origenDe(a) === 'No indica de qué anuncio'), a => a.citas);
   const porMotivo = agrupar((D.motivos || []).flatMap(x => x.motivo.split(';').map(t => ({ motivo: t.trim() }))), x => x.motivo);
   const adTop = ads.filter(x => x.citas).sort((a, b) => b.citas - a.citas || a.gasto / a.citas - b.gasto / b.citas)[0];
 
@@ -307,7 +321,9 @@ function pintar(D) {
             ${x.vistaPrevia ? `<a href="${esc(x.vistaPrevia)}" target="_blank" rel="noopener">Vista previa</a>` : ''}</div>` : ''}</div>
         </div></td><td class="texto">${escN(x.campanas)}</td><td>${dinero(x.gasto)}</td>
         <td>${fmt(x.conversaciones)}</td><td>${dinero(div(x.gasto, x.conversaciones))}</td><td>${fmt(x.citas)}</td>
-        <td>${x.citas ? dinero(x.gasto / x.citas) : '—'}</td></tr>`).join('')}</tbody>
+        <td>${x.citas ? dinero(x.gasto / x.citas) : '—'}</td></tr>`).join('')}
+        ${citasOrg ? `<tr><td>Orgánico</td><td class="texto sub">Sin anuncio</td><td>—</td><td>—</td><td>—</td><td>${fmt(citasOrg)}</td><td>—</td></tr>` : ''}
+        ${citasNI ? `<tr><td>No indica de qué anuncio</td><td class="texto sub">El cliente no dijo por dónde llegó</td><td>—</td><td>—</td><td>—</td><td>${fmt(citasNI)}</td><td>—</td></tr>` : ''}</tbody>
     </table></div>
   </section>` : ''}
 
@@ -329,14 +345,14 @@ function pintar(D) {
     </div>
     ${ag.length ? `<div class="trio">
       <div class="caja"><h3>Citas por servicio</h3><ul class="lista">${porServicio.map(x => `<li><span>${esc(x.k)}</span><b>${fmt(x.n)}</b></li>`).join('')}</ul></div>
-      <div class="caja"><h3>¿De dónde llegó cada cita?</h3><ul class="lista">${porOrigen.map(o => `<li><span>${esc(o.k)}${o.ad ? `<br><span class="sub">Anuncio en Meta: ${esc(o.ad)}</span>` : ''}</span><b>${fmt(o.n)}</b></li>`).join('')}</ul></div>
+      <div class="caja"><h3>¿De dónde llegó cada cita?</h3><ul class="lista">${porOrigen.map(o => `<li><span>${esc(o.k)}${o.ad ? '<br><span class="sub">Anuncio en Meta</span>' : ''}</span><b>${fmt(o.n)}</b></li>`).join('')}</ul></div>
       <div class="caja"><h3>¿Por qué no compraron?</h3>${porMotivo.length
         ? `<ul class="lista">${porMotivo.map(x => `<li><span>${esc(x.k)}</span><b>${fmt(x.n)}</b></li>`).join('')}</ul>`
         : '<p class="sub">Todavía no hay motivos registrados. Llenar la columna “¿Por qué no tomó algún servicio?” con las conversaciones que no agendaron nos dirá qué objeción trabajar.</p>'}</div>
     </div>
     <div class="tabla"><table>
-      <thead><tr><th>Fecha</th><th>Servicio</th><th class="izq">Llegó por</th></tr></thead>
-      <tbody>${ag.map(a => `<tr><td>${esc(a.fecha)}</td><td>${esc(a.servicio) || '—'}</td><td class="izq">${esc(a.anuncio) || '—'}</td></tr>`).join('')}</tbody>
+      <thead><tr><th>Fecha</th><th>Servicio</th><th class="izq">Origen</th></tr></thead>
+      <tbody>${ag.map(a => `<tr><td>${esc(a.fecha)}</td><td>${esc(a.servicio) || '—'}</td><td class="izq">${esc(origenDe(a))}</td></tr>`).join('')}</tbody>
     </table></div>` : ''}
   </section>
 
@@ -380,6 +396,7 @@ function pintar(D) {
         <div><b>${fmt(p.alcance)}</b><span>Alcance</span></div>
         <div><b>${fmt(p.interacciones)}</b><span>Interacciones</span></div>
         <div><b>${pct(p.engagement)}</b><span>Engagement</span></div>
+        ${p.tiempoProm != null ? `<div><b>${fmt(p.tiempoProm, 1)} s</b><span>Tiempo promedio</span></div>` : ''}
       </div></article>`).join('')}</div>` : '<p class="caja sub" style="margin-top:14px">No hay reels de la agencia en el periodo.</p>'}
   </section>
 
@@ -388,14 +405,16 @@ function pintar(D) {
     <p class="sub">Resultados generales al ${esc(D.postsMedidosEl)}, ordenados por alcance.</p>
     <div class="tabla"><table>
       <thead><tr><th>Fecha</th><th>Post</th><th>Hecho por</th><th>Formato</th><th>Pilar</th><th>Pauta</th><th>Vistas</th><th>Alcance</th>
-        <th>Interacciones</th><th>Guardados</th><th>Compartidos</th><th>Engagement</th><th>Seguidores</th></tr></thead>
+        <th>Comentarios</th><th>Interacciones</th><th>Guardados</th><th>Compartidos</th><th>Engagement</th>
+        <th>Tiempo promedio</th><th>Seguidores</th></tr></thead>
       <tbody>${posts.slice().sort((a, b) => (b.alcance || 0) - (a.alcance || 0)).map(p => `<tr>
         <td>${esc(p.fecha.slice(8))}/${esc(p.fecha.slice(5, 7))}</td>
         <td class="texto"><a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.texto || 'Ver post')}</a></td>
-        <td>${deAgencia(p) ? 'Agencia' : 'PawZen'}</td><td>${esc(p.formato)}</td><td>${esc(p.pilar) || '—'}</td>
+        <td>${deAgencia(p) ? 'Agencia' : 'PawZen'}</td><td>${esc(p.formato)}</td><td>${esc(p.pilar) || '<span class="sub">sin marcar</span>'}</td>
         <td>${p.pautado ? `<span class="etq" style="background:var(--pagado)">${dinero(p.gastoPauta)}</span>` : 'Orgánico'}</td>
-        <td>${fmt(p.vistas)}</td><td>${fmt(p.alcance)}</td><td>${fmt(p.interacciones)}</td>
+        <td>${fmt(p.vistas)}</td><td>${fmt(p.alcance)}</td><td>${fmt(p.comentarios)}</td><td>${fmt(p.interacciones)}</td>
         <td>${fmt(p.guardados)}</td><td>${fmt(p.compartidos)}</td><td>${pct(p.engagement)}</td>
+        <td>${p.tiempoProm == null ? '<span class="sub">—</span>' : fmt(p.tiempoProm, 1) + ' s'}</td>
         <td>${p.seguidores == null ? '<span class="sub">no aplica</span>' : fmt(p.seguidores)}</td></tr>`).join('')}</tbody>
     </table></div>
     ${tablaPilares(posts)}
@@ -447,8 +466,8 @@ function pintar(D) {
       .concat(det.map(x => [x.fecha, x.campana, x.tipo, x.gasto.toFixed(2), x.impresiones, x.alcance, x.conversaciones, x.visitasPerfil, x.seguidores])),
     seguidores: [['Fecha', 'Nuevos seguidores (Instagram)', 'Por campañas', 'Orgánicos', 'Total de la cuenta']]
       .concat(D.diario.map(d => [d.fecha, d.segTotales ?? '', d.segPagados, d.segTotales == null ? '' : Math.max(0, d.segTotales - d.segPagados), d.totalCuenta ?? (d.totalEstimado != null ? d.totalEstimado + ' (estimado)' : '')])),
-    agendas: [['Fecha', 'Citas', 'Servicio', 'Llegó por', 'Anuncio en Meta']]
-      .concat(ag.map(a => [a.fecha, a.citas, a.servicio, a.anuncio, a.anuncioMeta || '']))
+    agendas: [['Fecha', 'Citas', 'Servicio', 'Lo que anotó el equipo', 'Origen']]
+      .concat(ag.map(a => [a.fecha, a.citas, a.servicio, a.anuncio, origenDe(a)]))
   };
   const boton = (clave, nombre) => `<button class="boton" data-csv="${clave}" data-nombre="${nombre}-${D.mes}.csv">Descargar CSV</button>`;
 
@@ -493,8 +512,8 @@ function pintar(D) {
   <section>
     <div class="barra-tabla"><div><h2>Agendas del mes</h2><p class="sub">Lo que registró el equipo de PawZen: citas, servicio y de dónde llegó cada cliente.</p></div>${boton('agendas', 'agendas')}</div>
     ${ag.length ? `<div class="tabla"><table>
-      <thead><tr><th>Fecha</th><th>Servicio</th><th>Citas</th><th class="izq">Llegó por</th><th class="izq">Anuncio en Meta</th></tr></thead>
-      <tbody>${ag.map(a => `<tr><td>${esc(a.fecha)}</td><td>${esc(a.servicio) || '—'}</td><td>${fmt(a.citas)}</td><td class="izq">${esc(a.anuncio) || '—'}</td><td class="izq">${esc(a.anuncioMeta) || '<span class="sub">sin relacionar</span>'}</td></tr>`).join('')}</tbody>
+      <thead><tr><th>Fecha</th><th>Servicio</th><th>Citas</th><th class="izq">Lo que anotó el equipo</th><th class="izq">Origen</th></tr></thead>
+      <tbody>${ag.map(a => `<tr><td>${esc(a.fecha)}</td><td>${esc(a.servicio) || '—'}</td><td>${fmt(a.citas)}</td><td class="izq">${esc(a.anuncio) || '—'}</td><td class="izq">${esc(origenDe(a))}</td></tr>`).join('')}</tbody>
     </table></div>` : '<p class="caja sub" style="margin-top:14px">Todavía no hay citas registradas este mes.</p>'}
     ${(D.motivos || []).length ? `<div class="tabla"><table><thead><tr><th>Fecha</th><th>¿Por qué no tomó algún servicio?</th></tr></thead>
       <tbody>${D.motivos.map(x => `<tr><td>${esc(x.fecha)}</td><td>${esc(x.motivo)}</td></tr>`).join('')}</tbody></table></div>` : ''}
@@ -528,11 +547,13 @@ function pintar(D) {
     <button role="tab" id="t-pauta" aria-controls="pauta" aria-selected="true">Pauta y tráfico</button>
     <button role="tab" id="t-contenido" aria-controls="contenido" aria-selected="false">Contenido orgánico</button>
     <button role="tab" id="t-detalle" aria-controls="detalle" aria-selected="false">Detalle día a día</button>
+    <button role="tab" id="t-comparar" aria-controls="comparar" aria-selected="false">Comparar meses</button>
   </div>
 
   <div role="tabpanel" id="pauta" aria-labelledby="t-pauta">${panelPauta}</div>
   <div role="tabpanel" id="contenido" aria-labelledby="t-contenido" hidden>${panelContenido}</div>
   <div role="tabpanel" id="detalle" aria-labelledby="t-detalle" hidden>${panelDetalle}</div>
+  <div role="tabpanel" id="comparar" aria-labelledby="t-comparar" hidden><section><p class="sub">Cargando los meses…</p></section></div>
 
   <section>
     <h2>Cómo leer este reporte</h2>
@@ -541,6 +562,8 @@ function pintar(D) {
       <li>Conversaciones por DM: mensajes que llegaron por la campaña de visitas al perfil, aunque su objetivo no era ese. La conversión a cita usa todas las conversaciones por anuncios.</li>
       <li>Citas, servicio, motivo de no compra y anuncio de origen los registra el equipo de PawZen. Cada cita se relaciona con su anuncio en Meta mediante palabras clave, para calcular el costo por cita.</li>
       ${(D.posts72 || []).length ? '<li>Foto a las 72 h: resultados de cada post justo al cumplir 72 horas. Los pautados antes de las 72 h y los medidos tarde quedan fuera del promedio de comparación.</li>' : ''}
+      <li>Tiempo promedio: segundos que, en promedio, la gente ve cada reel. Solo reels, y solo desde que se activó esta medición.</li>
+      <li>Pasa el mouse (o toca, en el celular) sobre cualquier columna o cifra con subrayado punteado para ver qué significa.</li>
       <li>Engagement = interacciones ÷ alcance. Los reels no informan seguidores por post (“no aplica”). Instagram entrega el acumulado de cada post, por eso sus cifras son las del ${esc(D.postsMedidosEl)}.</li>
     </ul>
   </section>`;
@@ -549,11 +572,218 @@ function pintar(D) {
   if (selC) selC.addEventListener('change', () => { document.getElementById('cuerpoDetalle').innerHTML = tablaDetalle(selC.value); });
   document.querySelectorAll('[data-csv]').forEach(b => b.addEventListener('click', () => descargarCSV(window.__csv[b.dataset.csv], b.dataset.nombre)));
   graficoCampanas(D, dinero, nombresCamp, pivote);
+  window.__comparar = () => cargarComparacion(D);
+  ponerAyudas(document.getElementById('app'));
   const sel = document.getElementById('selMes');
   if (sel) sel.addEventListener('change', () => { location.href = '?mes=' + sel.value + location.hash; });
   pestanas();
   graficoGasto(D, dinero);
   graficoSeguidores(D);
+}
+
+/* ================= AYUDAS (qué significa cada métrica) ================= */
+const GLOSARIO = {
+  'inversion en anuncios': 'Total invertido en Meta Ads en el periodo, sumando todas las campañas.',
+  'inversion': 'Dinero invertido en Meta Ads en el periodo o en el día.',
+  'seguidores netos': 'Seguidores al final del periodo menos los que había al inicio. Ya descuenta a quienes dejaron de seguir.',
+  'conversaciones por anuncios': 'Conversaciones por WhatsApp o DM que se iniciaron desde un anuncio: las de las campañas de mensajes más las que llegaron por la campaña de visitas al perfil.',
+  'conversaciones iniciadas': 'Personas que escribieron por WhatsApp o DM desde el anuncio.',
+  'conversaciones': 'Personas que iniciaron una conversación por WhatsApp o DM desde un anuncio.',
+  'citas agendadas': 'Citas o servicios cerrados que el equipo de PawZen registró en la hoja de agendas.',
+  'citas': 'Citas o servicios cerrados que el equipo de PawZen registró como llegados por ese anuncio.',
+  'conversion a cita': 'Qué porcentaje de las conversaciones terminó en una cita. Meta mínima: 10 %.',
+  'costo por cita': 'Inversión dividida entre las citas que trajo. Cuánto costó en publicidad conseguir cada cliente.',
+  'costo por conversacion': 'Inversión dividida entre las conversaciones. Cuánto cuesta que una persona escriba.',
+  'costo por seguidor': 'Inversión dividida entre los seguidores que Meta atribuye al anuncio.',
+  'costo por resultado': 'Inversión dividida entre el resultado principal de la campaña (conversaciones o seguidores).',
+  'publicaciones': 'Posts publicados en el feed de Instagram en el periodo (reels, carruseles y fotos).',
+  'impresiones': 'Veces que se mostró el anuncio. Una misma persona puede verlo varias veces.',
+  'alcance': 'Personas únicas que vieron el contenido o el anuncio al menos una vez.',
+  'vistas': 'Veces que se reprodujo o mostró el contenido. Incluye repeticiones de la misma persona.',
+  'visitas al perfil': 'Veces que alguien entró al perfil de Instagram de PawZen después de ver el anuncio o el post.',
+  'seguidores por campanas': 'Seguidores que Meta atribuye directamente a los anuncios (columna “Seguimientos de Instagram” del Administrador de anuncios).',
+  'seguidores (extra)': 'Seguidores que trajo una campaña cuyo objetivo no era ganar seguidores.',
+  'seguidores organicos': 'Seguidores que llegaron sin anuncio de por medio: por el contenido, el perfil o recomendaciones.',
+  'organicos': 'Seguidores que llegaron sin anuncio: crecimiento total menos los atribuidos a campañas.',
+  'por campanas': 'Seguidores que Meta atribuye a los anuncios ese día.',
+  'nuevos (instagram)': 'Nuevos seguidores que registró Instagram ese día, por cualquier vía. No resta a quienes dejaron de seguir.',
+  'total de la cuenta': 'Total de seguidores de la cuenta ese día. Con * es estimado (Instagram no guarda el total de días pasados).',
+  'seguidores': 'Seguidores que ganó la cuenta gracias a ese post o anuncio. Instagram no lo informa para reels (“no aplica”).',
+  'comentarios': 'Comentarios que recibió la publicación.',
+  'interacciones': 'Suma de me gusta, comentarios, guardados y compartidos.',
+  'guardados': 'Veces que guardaron el post. Indica contenido útil que la gente quiere volver a ver.',
+  'compartidos': 'Veces que enviaron o compartieron el post. Es la señal más fuerte de que el contenido gustó y ayuda a llegar a gente nueva.',
+  'engagement': 'Interacciones divididas entre el alcance: de cada 100 personas que vieron el post, cuántas interactuaron.',
+  'tiempo promedio': 'Segundos que, en promedio, la gente ve el reel. Mientras más alto, mejor retiene.',
+  'vs promedio': 'Cuánto más o menos vistas tuvo a las 72 h comparado con el promedio de los posts orgánicos de la agencia del mes.',
+  'crecimiento': 'Cuánto crecieron las vistas desde las 72 horas hasta hoy o el cierre. Muestra si el contenido siguió circulando.',
+  'a las 72 horas': 'Resultados medidos justo al cumplir 72 horas de publicado, para comparar todos los posts en igualdad de condiciones.',
+  'al cierre': 'Resultados acumulados del post al cierre del periodo.',
+  'hoy': 'Resultados acumulados del post hasta hoy.',
+  'pauta': 'Si el post se usó en anuncios (y cuánto se invirtió) o si sus resultados son 100 % orgánicos.',
+  'pilar': 'Objetivo del contenido: Venta (vender servicios), Crecimiento (llegar a gente nueva) o Conexión (crear confianza y comunidad).',
+  'hecho por': 'Si el contenido lo hizo la agencia o lo publicó directamente el equipo de PawZen.',
+  'formato': 'Tipo de publicación: reel, carrusel o foto.',
+  'publicado': 'Fecha y hora de publicación. “Medido a las X h” indica que la foto se tomó después de las 72 horas.',
+  'post': 'Inicio del texto de la publicación. Toca para abrirla en Instagram.',
+  'anuncio': 'Nombre del anuncio en Meta. “Ver post” abre la publicación y “Vista previa” muestra el anuncio tal como lo ve la gente.',
+  'campana': 'Campaña de Meta a la que pertenece el anuncio.',
+  'tipo': 'Objetivo de la campaña: Mensajes (conversaciones por WhatsApp) o Visitas al perfil (seguidores).',
+  'dias activa': 'Días del periodo en que la campaña tuvo inversión.',
+  'total del dia': 'Suma de lo invertido ese día en todas las campañas.',
+  'origen': 'De dónde llegó el cliente: el anuncio de Meta, de forma orgánica, o el cliente no indicó por dónde llegó.',
+  'lo que anoto el equipo': 'Texto que escribió el equipo de PawZen en la hoja de agendas.',
+  'servicio': 'Servicio que tomó el cliente.',
+  'contenidos medidos a las 72 h': 'Cantidad de posts del mes a los que se les tomó la foto a las 72 horas.',
+  'vistas promedio a las 72 h': 'Promedio de vistas a las 72 horas de los posts orgánicos hechos por la agencia. Sirve de referencia para comparar.',
+  'mejor arranque': 'El post orgánico de la agencia con más vistas a las 72 horas.',
+  'vistas acumuladas': 'Suma de las vistas de todas las publicaciones del mes.',
+  'posts que se usaron en pauta': 'Publicaciones que además se usaron como anuncio.',
+  'alcance promedio': 'Promedio de personas alcanzadas por post en ese pilar.',
+  'interacciones promedio': 'Promedio de interacciones por post en ese pilar.',
+  'engagement promedio': 'Promedio de engagement de los posts de ese pilar.',
+  'posts': 'Cantidad de publicaciones.'
+};
+const CLAVES_GLOS = Object.keys(GLOSARIO).sort((a, b) => b.length - a.length);
+const normT = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[*·:]/g, ' ').replace(/\s+/g, ' ').trim();
+
+function ponerAyudas(raiz) {
+  raiz.querySelectorAll('th, .resumen span, .embudo span, .datos span').forEach(el => {
+    if (el.dataset.tip || el.querySelector('a, select, button')) return;
+    const t = normT(el.textContent);
+    if (!t) return;
+    const k = CLAVES_GLOS.find(c => t === c) || CLAVES_GLOS.find(c => t.startsWith(c));
+    if (!k) return;
+    el.dataset.tip = GLOSARIO[k];
+    el.classList.add('ayuda');
+    el.tabIndex = 0;
+  });
+  if (window.__tipListo) return;
+  window.__tipListo = true;
+  const tip = document.getElementById('tip');
+  const mostrar = el => {
+    tip.textContent = el.dataset.tip; tip.hidden = false;
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, hh = tip.offsetHeight;
+    let x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
+    let y = r.top - hh - 8; if (y < 8) y = r.bottom + 8;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  };
+  const ocultar = () => { tip.hidden = true; };
+  document.addEventListener('mouseover', e => { const el = e.target.closest('[data-tip]'); if (el) mostrar(el); });
+  document.addEventListener('mouseout', e => { if (e.target.closest('[data-tip]')) ocultar(); });
+  document.addEventListener('focusin', e => { const el = e.target.closest('[data-tip]'); if (el) mostrar(el); else ocultar(); });
+  document.addEventListener('click', e => { const el = e.target.closest('[data-tip]'); if (el) mostrar(el); else ocultar(); });
+  document.addEventListener('scroll', ocultar, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') ocultar(); });
+}
+
+/* ================= COMPARAR MESES ================= */
+function resumenMes(D) {
+  const msj = D.campanas.filter(c => c.tipo === 'Mensajes'), vis = D.campanas.filter(c => c.tipo !== 'Mensajes');
+  const g = (a, f) => sumar(a, f);
+  const gastoMsj = g(msj, c => c.gasto), gastoSeg = g(vis, c => c.gasto);
+  const convMsj = g(msj, c => c.conversaciones), convDM = g(vis, c => c.conversaciones);
+  const segCamp = g(D.campanas, c => c.seguidores), segVis = g(vis, c => c.seguidores);
+  const neto = D.seguidoresCierre != null && D.seguidoresInicio != null ? D.seguidoresCierre - D.seguidoresInicio : null;
+  const citas = sumar(D.agendas || [], a => a.citas);
+  const conv = convMsj + convDM;
+  const posts = (D.posts || []).filter(p => p.hechoPor !== 'PawZen');
+  const conVistas = posts.filter(p => p.vistas != null);
+  const conEng = posts.filter(p => p.engagement != null);
+  const p72 = (D.posts72 || []).filter(x => !x.pautadoAlMedir && x.horas <= 84 && x.vistas != null && x.hechoPor !== 'PawZen');
+  return {
+    mes: D.mes, desde: D.desde, hasta: D.hasta, enCurso: D.enCurso, moneda: D.moneda, dias: (D.diario || []).length,
+    gasto: gastoMsj + gastoSeg, gastoSeg, gastoMsj, neto, segCamp,
+    organicos: neto != null ? Math.max(0, neto - segCamp) : null,
+    costoSeg: div(gastoSeg, segVis), visitas: g(vis, c => c.visitasPerfil),
+    convMsj, convDM, conv, costoConv: div(gastoMsj, convMsj), citas, tasa: div(citas, conv), costoCita: div(gastoMsj, citas),
+    posts: posts.length, vistasTot: sumar(conVistas, p => p.vistas), vistasProm: conVistas.length ? sumar(conVistas, p => p.vistas) / conVistas.length : null,
+    engProm: conEng.length ? sumar(conEng, p => p.engagement) / conEng.length : null,
+    vistas72: p72.length ? sumar(p72, x => x.vistas) / p72.length : null
+  };
+}
+
+async function cargarComparacion(D) {
+  const panel = document.getElementById('comparar');
+  const meses = (D.mesesDisponibles && D.mesesDisponibles.length ? D.mesesDisponibles : [D.mes]).slice().sort();
+  try {
+    const datos = await Promise.all(meses.map(m => m === D.mes || !/^https:\/\//.test(API) ? Promise.resolve(D)
+      : fetch(API + '?mes=' + encodeURIComponent(m)).then(r => r.json())));
+    const R = datos.filter(x => x && !x.error).map(resumenMes);
+    pintarComparacion(panel, R);
+  } catch (e) {
+    panel.innerHTML = '<section><p class="caja sub">No se pudieron cargar los otros meses. Recarga la página para intentarlo de nuevo.</p></section>';
+  }
+}
+
+function pintarComparacion(panel, R) {
+  const dinero = (v, mon) => v == null || isNaN(v) ? '—' : (mon === 'USD' || !mon ? '$' : '') + fmt(v, 2) + (mon && mon !== 'USD' ? ' ' + mon : '');
+  const F = {
+    $: (v, r) => dinero(v, r.moneda), n: v => fmt(v), p: v => pct(v), s: v => v == null ? '—' : (v >= 0 ? '+' : '') + fmt(v)
+  };
+  // mejor: 1 = subir es bueno, -1 = bajar es bueno, 0 = neutral
+  const filas = [
+    ['Seguidores'],
+    ['Seguidores netos', 'neto', 's', 1], ['Seguidores por campañas', 'segCamp', 'n', 1], ['Seguidores orgánicos', 'organicos', 'n', 1],
+    ['Costo por seguidor', 'costoSeg', '$', -1], ['Visitas al perfil', 'visitas', 'n', 1],
+    ['Pauta'],
+    ['Inversión en anuncios', 'gasto', '$', 0], ['Inversión en seguidores', 'gastoSeg', '$', 0], ['Inversión en mensajes', 'gastoMsj', '$', 0],
+    ['Ventas'],
+    ['Conversaciones por anuncios', 'conv', 'n', 1], ['Costo por conversación', 'costoConv', '$', -1],
+    ['Citas agendadas', 'citas', 'n', 1], ['Conversión a cita', 'tasa', 'p', 1], ['Costo por cita', 'costoCita', '$', -1],
+    ['Contenido de la agencia'],
+    ['Publicaciones', 'posts', 'n', 0], ['Vistas acumuladas', 'vistasTot', 'n', 1], ['Vistas promedio por post', 'vistasProm', 'n', 1],
+    ['Engagement promedio', 'engProm', 'p', 1], ['Vistas promedio a las 72 h', 'vistas72', 'n', 1]
+  ];
+  const cambio = (a, b, mejor, tipo) => {
+    if (a == null || b == null || isNaN(a) || isNaN(b) || b === 0) return '';
+    const d = tipo === 'p' ? a - b : a / Math.abs(b) - 1;
+    if (Math.abs(d) < (tipo === 'p' ? 0.0005 : 0.005)) return '<small class="igual">= igual</small>';
+    const clase = mejor === 0 ? 'igual' : ((d > 0) === (mejor > 0) ? 'bien' : 'mal');
+    const txt = tipo === 'p' ? `${d > 0 ? '+' : ''}${fmt(d * 100, 1)} pts` : `${d > 0 ? '+' : ''}${fmt(d * 100, 0)} %`;
+    return `<small class="${clase}">${d > 0 ? '▲' : '▼'} ${txt}</small>`;
+  };
+  panel.innerHTML = `
+  <section>
+    <h2>Comparación entre meses</h2>
+    <p class="sub">Cada mes con sus resultados principales. Debajo de cada cifra, el cambio frente al mes anterior: verde si mejoró, rojo si empeoró.${R.some(r => r.enCurso) ? ' El mes en curso todavía no está completo, así que sus totales van a seguir subiendo.' : ''}</p>
+    <div class="tabla"><table class="comp">
+      <thead><tr><th>Métrica</th>${R.map(r => `<th>${esc(nombreDeMes(r.mes))}<br><span class="sub" style="font-weight:400">del ${Number(r.desde.slice(8))} al ${Number(r.hasta.slice(8))}${r.enCurso ? ' (en curso)' : ''}</span></th>`).join('')}</tr></thead>
+      <tbody>${filas.map(f => f.length === 1
+        ? `<tr class="grupo"><td colspan="${R.length + 1}">${f[0]}</td></tr>`
+        : `<tr><td>${f[0]}</td>${R.map((r, i) => `<td>${F[f[2]](r[f[1]], r)}${i ? cambio(r[f[1]], R[i - 1][f[1]], f[3], f[2]) : ''}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table></div>
+  </section>
+  <section>
+    <h2>Inversión, conversaciones y citas por mes</h2>
+    <div class="lienzo"><canvas id="gComp" aria-label="Comparación mensual"></canvas></div>
+  </section>`;
+  panel.querySelectorAll('.comp tbody tr:not(.grupo) td:first-child').forEach(td => {
+    const t = normT(td.textContent);
+    const k = CLAVES_GLOS.find(c => t === c) || CLAVES_GLOS.find(c => t.startsWith(c));
+    if (k) { td.dataset.tip = GLOSARIO[k]; td.classList.add('ayuda'); td.tabIndex = 0; }
+  });
+  if (!window.Chart) return;
+  baseGrafico();
+  graficos.push(new Chart(document.getElementById('gComp'), {
+    data: {
+      labels: R.map(r => nombreDeMes(r.mes)),
+      datasets: [
+        { type: 'bar', label: 'Inversión', data: R.map(r => r.gasto), backgroundColor: css('--pagado'), yAxisID: 'y', borderRadius: 6 },
+        { type: 'bar', label: 'Conversaciones', data: R.map(r => r.conv), backgroundColor: css('--mensajes'), yAxisID: 'y2', borderRadius: 6 },
+        { type: 'bar', label: 'Citas', data: R.map(r => r.citas), backgroundColor: css('--organico'), yAxisID: 'y2', borderRadius: 6 }
+      ]
+    },
+    options: {
+      maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'bottom' } },
+      scales: {
+        x: { grid: { display: false } },
+        y: { beginAtZero: true, grid: { color: css('--linea') }, title: { display: true, text: 'Inversión' } },
+        y2: { position: 'right', beginAtZero: true, grid: { display: false }, title: { display: true, text: 'Conversaciones y citas' } }
+      }
+    }
+  }));
 }
 
 function pestanas() {
@@ -565,6 +795,7 @@ function pestanas() {
       b.tabIndex = activo ? 0 : -1;
       document.getElementById(b.getAttribute('aria-controls')).hidden = !activo;
     });
+    if (id === 'comparar' && window.__comparar) { const f = window.__comparar; window.__comparar = null; f(); }
     graficos.forEach(g => g.resize());
   };
   botones.forEach((b, i) => {
@@ -575,7 +806,7 @@ function pestanas() {
       otro.focus(); otro.click();
     });
   });
-  const desdeHash = () => mostrar(['#contenido', '#detalle'].indexOf(location.hash) > -1 ? location.hash.slice(1) : 'pauta');
+  const desdeHash = () => mostrar(['#contenido', '#detalle', '#comparar'].indexOf(location.hash) > -1 ? location.hash.slice(1) : 'pauta');
   window.addEventListener('hashchange', desdeHash);
   desdeHash();
 }
@@ -583,42 +814,56 @@ function pestanas() {
 function seccion72(D, posts, deAgencia, nombreMes) {
   const lista = D.posts72 || [];
   if (!lista.length) return '';
-  const info = {}; posts.forEach(p => { info[p.id] = p; });
+  const info = {}; posts.forEach(p => { info[p.id] = p; if (p.link) info[p.link] = p; });
   const filas = lista.map(x => {
-    const a = info[x.id] || {};
-    return Object.assign({}, x, { pilar: a.pilar || '', hechoPor: a.hechoPor || 'Agencia', hoyVistas: a.vistas, pautadoDespues: !x.pautadoAlMedir && a.pautado });
+    const a = info[x.id] || info[x.link] || {};
+    return Object.assign({}, x, { pilar: a.pilar || x.pilar || '', hechoPor: a.hechoPor || x.hechoPor || 'Agencia', hoy: a,
+      pautadoDespues: !x.pautadoAlMedir && a.pautado });
   });
   const tarde = f => f.horas > 84;
   const organicas = filas.filter(f => !f.pautadoAlMedir && !tarde(f) && deAgencia(f) && f.vistas != null);
   const prom = organicas.length ? organicas.reduce((s, f) => s + f.vistas, 0) / organicas.length : null;
   const mejor = organicas.slice().sort((a, b) => b.vistas - a.vistas)[0];
+  const sinPilar = filas.filter(f => !f.pilar).length;
   const vs = f => {
     if (prom == null || f.vistas == null || f.pautadoAlMedir || tarde(f) || !deAgencia(f)) return '<span class="sub">—</span>';
     const d = f.vistas / prom - 1;
     return `<b style="color:${d >= 0 ? 'var(--organico)' : 'var(--alerta)'}">${d >= 0 ? '+' : ''}${fmt(d * 100, 0)} %</b>`;
   };
+  const crec = f => f.vistas && f.hoy.vistas != null ? `${f.hoy.vistas >= f.vistas ? '+' : ''}${fmt((f.hoy.vistas / f.vistas - 1) * 100, 0)} %` : '—';
   const pauta = f => f.pautadoAlMedir ? '<span class="etq" style="background:var(--pagado)">Pautado antes de 72 h</span>'
     : (f.pautadoDespues ? 'Orgánico (pautado después)' : 'Orgánico');
+  const cierre = D.enCurso ? 'Hoy' : 'Al cierre';
   return `<section>
     <h2>Cómo arrancó cada contenido: foto a las 72 horas</h2>
-    <p class="sub">Resultados de cada publicación de ${nombreMes} al cumplir 72 horas, para comparar contenidos en igualdad de condiciones.</p>
+    <p class="sub">Resultados de cada publicación de ${nombreMes} al cumplir 72 horas, comparados con lo que lleva ${D.enCurso ? 'hasta hoy' : 'al cierre del periodo'}.</p>
     <div class="embudo">
       <div><b>${fmt(filas.length)}</b><span>Contenidos medidos a las 72 h</span></div>
       <div><b>${fmt(prom)}</b><span>Vistas promedio a las 72 h (orgánicos de la agencia)</span></div>
       <div><b>${mejor ? fmt(mejor.vistas) : '—'}</b><span>Mejor arranque${mejor ? ': ' + esc((mejor.texto || '').slice(0, 45)) + '…' : ''}</span></div>
     </div>
-    <div class="tabla"><table>
-      <thead><tr><th>Publicado</th><th>Post</th><th>Hecho por</th><th>Pilar</th><th>Formato</th><th>Vistas</th><th>Alcance</th>
-        <th>Interacciones</th><th>Guardados</th><th>Compartidos</th><th>Engagement</th><th>vs promedio</th><th>Pauta</th><th>Vistas hoy</th></tr></thead>
+    ${sinPilar ? `<p class="sub" style="margin-top:12px">${fmt(sinPilar)} ${sinPilar === 1 ? 'contenido no tiene' : 'contenidos no tienen'} pilar marcado.</p>` : ''}
+    <div class="tabla"><table class="grupos">
+      <thead>
+        <tr><th rowspan="2">Publicado</th><th rowspan="2">Post</th><th rowspan="2">Hecho por</th><th rowspan="2">Pilar</th><th rowspan="2">Formato</th>
+          <th colspan="7" class="g72">A las 72 horas</th><th colspan="5" class="gfin">${cierre}</th><th rowspan="2">Pauta</th></tr>
+        <tr><th class="g72">Vistas</th><th class="g72">Alcance</th><th class="g72">Comentarios</th><th class="g72">Interacciones</th><th class="g72">Engagement</th>
+          <th class="g72">Tiempo promedio</th><th class="g72">vs promedio</th>
+          <th class="gfin">Vistas</th><th class="gfin">Crecimiento</th><th class="gfin">Comentarios</th><th class="gfin">Compartidos</th><th class="gfin">Guardados</th></tr>
+      </thead>
       <tbody>${filas.sort((a, b) => a.publicado < b.publicado ? -1 : 1).map(f => `<tr>
         <td>${esc(f.publicado.slice(8, 10))}/${esc(f.publicado.slice(5, 7))} ${esc(f.publicado.slice(11))}${tarde(f) ? `<br><span class="sub">medido a las ${fmt(f.horas)} h</span>` : ''}</td>
         <td class="texto"><a href="${esc(f.link)}" target="_blank" rel="noopener">${esc(f.texto || 'Ver post')}</a></td>
-        <td>${deAgencia(f) ? 'Agencia' : 'PawZen'}</td><td>${esc(f.pilar) || '—'}</td><td>${esc(f.formato)}</td>
-        <td>${fmt(f.vistas)}</td><td>${fmt(f.alcance)}</td><td>${fmt(f.interacciones)}</td><td>${fmt(f.guardados)}</td>
-        <td>${fmt(f.compartidos)}</td><td>${pct(f.engagement)}</td><td>${vs(f)}</td><td>${pauta(f)}</td><td>${fmt(f.hoyVistas)}</td></tr>`).join('')}</tbody>
+        <td>${deAgencia(f) ? 'Agencia' : 'PawZen'}</td><td>${esc(f.pilar) || '<span class="sub">sin marcar</span>'}</td><td>${esc(f.formato)}</td>
+        <td class="g72">${fmt(f.vistas)}</td><td class="g72">${fmt(f.alcance)}</td><td class="g72">${fmt(f.comentarios)}</td><td class="g72">${fmt(f.interacciones)}</td>
+        <td class="g72">${pct(f.engagement)}</td><td class="g72">${f.tiempoProm == null ? '<span class="sub">—</span>' : fmt(f.tiempoProm, 1) + ' s'}</td><td class="g72">${vs(f)}</td>
+        <td class="gfin"><b>${fmt(f.hoy.vistas)}</b></td><td class="gfin">${crec(f)}</td><td class="gfin">${fmt(f.hoy.comentarios)}</td>
+        <td class="gfin">${fmt(f.hoy.compartidos)}</td><td class="gfin">${fmt(f.hoy.guardados)}</td>
+        <td>${pauta(f)}</td></tr>`).join('')}</tbody>
     </table></div>
   </section>`;
 }
+
 
 function tablaPilares(posts) {
   const grupos = {};
